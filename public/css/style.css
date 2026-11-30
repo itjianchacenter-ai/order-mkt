@@ -551,3 +551,12 @@ select.mb-input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://ww
 select.mb-input:disabled{opacity:.7;cursor:not-allowed;background-color:#f3f1ec}
 .mem-act{white-space:nowrap}.mem-act .btn{padding:4px 12px;font-size:13px;margin-right:6px}
 .mb-pickup-msg{max-width:568px;margin:0 0 26px;padding:14px 18px;border:1px solid #e0c9c9;border-radius:var(--r-card);background:#fff7f6;color:#b3261e;font-weight:700;font-size:15px;line-height:1.6}
+/* หน้าสมัครสมาชิก: พื้นหลังต้นคริสต์มาส + ถุง JIANCHA + กล่องของขวัญ (public/img/membership-bg.webp 2000×1125)
+   PC: ภาพเป็นพื้นหลังติดจอ (contain ชิดขวาล่าง) ฟอร์มอยู่ครึ่งซ้าย; มือถือ: ใช้ภาพครอปเฉพาะต้นไม้/ของขวัญไว้บนฟอร์ม */
+body.mb-body{background-color:#fcfaf6}
+@media (min-width:901px){
+  body.mb-body{background-image:url(/img/membership-bg.webp);background-repeat:no-repeat;background-attachment:fixed;background-position:right bottom;background-size:min(100vw,177.78vh) auto}
+  .mb{grid-template-columns:minmax(0,min(600px,46vw)) minmax(0,1fr)}
+  .mb-art{visibility:hidden}
+}
+@media (max-width:900px){.mb-art img{max-width:300px}}
