@@ -290,9 +290,9 @@ if (!window.PREVIEW_MODE && /^#\/backend/.test(location.hash)) { const q = locat
           <label>นามสกุล / Last name<input name="last_name" required value="${esc(m.last_name)}"></label>
           <label>เบอร์ / Tel<input name="phone" required value="${esc(m.phone)}"></label>
           <label>อีเมล / Email<input name="email" type="email" required value="${esc(m.email || '')}"></label>
-          <label>วันที่รับของ / Pick-up date<select name="pickup_date" required>${memDates.map((d) => opt(d, d, m.pickup_date)).join('')}</select></label>
+          <label>วันที่รับของ / Pick-up date<select name="pickup_date">${opt('', '- (ไม่ระบุ: รับได้ 25 ธ.ค. – 31 ม.ค.)', m.pickup_date || '')}${memDates.map((d) => opt(d, d, m.pickup_date)).join('')}</select></label>
           <label>สถานที่ / Location<select name="store_id" required>${stores.map((s) => opt(s.id, s.name, m.store_id)).join('')}</select></label>
-          <label>สิทธิ์เปลี่ยนวันของลูกค้า<select name="date_changes">${opt('0', 'ยังเปลี่ยนได้ 1 ครั้ง', String(m.date_changes || 0))}${opt('1', 'ใช้สิทธิ์เปลี่ยนวันแล้ว (ล็อก)', String(m.date_changes || 0))}</select></label>
+<input type="hidden" name="date_changes" value="${Number(m.date_changes || 0)}">
           <label class="chk" style="align-self:end"><input type="checkbox" name="send_email"> <span>ส่งอีเมลรหัสรับของให้ลูกค้าหลังบันทึก</span></label>
         </div>
         ${m.first_pickup_date && m.first_pickup_date !== m.pickup_date ? `<p class="th" style="font-size:13px;margin:8px 0 0;color:var(--muted)">วันที่รับของที่เลือกครั้งแรก: ${esc(m.first_pickup_date)}</p>` : ''}

@@ -283,9 +283,10 @@ app.post('/api/members', async (req, res) => {
   if (!email) return res.status(400).json({ error: 'กรุณาใส่อีเมล เพื่อรับรหัสรับของ / Please enter your email to receive your pick-up code', field: 'email' });
   // สมัครแล้วกลับมาเปลี่ยนวันที่รับของได้ 1 ครั้ง (ข้อมูลอื่นแก้ได้ตามปกติ)
   const prev = db.prepare('SELECT pickup_date, date_changes, first_pickup_date, pickup_code FROM members WHERE campaign_id = ? AND phone = ?').get(campaign.id, v.phone);
+  if (!v.pickup_date) v.pickup_date = (prev && prev.pickup_date) || '';   // ไม่เลือกวันแล้ว: คงค่าเดิม (ถ้ามี)
   const dc = M.memberDateChange(prev, v.pickup_date);
   if (dc.error) return res.status(409).json(dc);
-  const isNew = !prev || !prev.pickup_date; const dateChanged = Boolean(prev && prev.pickup_date && prev.pickup_date !== v.pickup_date);
+  const isNew = !prev; /* อีเมลรหัส: ตอนสมัครครั้งแรก (และเมื่อวันที่รับของถูกเปลี่ยน ถ้ามี) */ const dateChanged = Boolean(prev && prev.pickup_date && prev.pickup_date !== v.pickup_date);
   let code = (prev && prev.pickup_code) || '';
   if (!code) {   // รหัสใหม่: สุ่มเลขที่ยังไม่ถูกใช้ในช่วงรหัสของแคมเปญ (เช่น JCMB0001–JCMB2000)
     const used = new Set(db.prepare('SELECT pickup_code FROM members WHERE pickup_code IS NOT NULL').all().map((r) => r.pickup_code));
@@ -306,7 +307,7 @@ app.post('/api/members', async (req, res) => {
     db.prepare('UPDATE members SET mail_status = ?, mail_at = ? WHERE campaign_id = ? AND phone = ?').run(r.status, W.bangkokNow(), campaign.id, v.phone);
     mail = { status: r.status, to: m.email }; m = db.prepare('SELECT first_name, last_name, phone, email, pickup_date, date_changes, first_pickup_date, pickup_code, mail_status, store_id, store_name, created_at, updated_at FROM members WHERE campaign_id = ? AND phone = ?').get(campaign.id, v.phone);
   }
-  res.status(201).json({ ok: true, member: { ...m, date_changes_left: M.dateChangesLeft(m) }, mail, campaign: campaignPublic(campaign) });
+  res.status(201).json({ ok: true, member: { ...m, date_changes_left: M.dateChangesLeft(m) }, pickup_message: M.MEMBER_PICKUP_MESSAGE, mail, campaign: campaignPublic(campaign) });
 });
 app.get('/api/config', (req, res) => res.json({ payment_ready: qrConfigured(), payment_mode: paymentMode(process.env), slip_auto_verify: slipOkEnabled(), login_required: loginRequired(), google_client_id: GOOGLE_CLIENT_ID }));
 

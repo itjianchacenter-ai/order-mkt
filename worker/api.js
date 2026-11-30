@@ -302,9 +302,10 @@ on('POST', '/api/members', async (c) => {
   if (!email) return json({ error: 'กรุณาใส่อีเมล เพื่อรับรหัสรับของ / Please enter your email to receive your pick-up code', field: 'email' }, 400);
   // สมัครแล้วกลับมาเปลี่ยนวันที่รับของได้ 1 ครั้ง (ข้อมูลอื่นแก้ได้ตามปกติ)
   const prev = await c.db.get('SELECT pickup_date, date_changes, first_pickup_date, pickup_code FROM members WHERE campaign_id = ? AND phone = ?', camp.id, v.phone);
+  if (!v.pickup_date) v.pickup_date = (prev && prev.pickup_date) || '';   // ไม่เลือกวันแล้ว: คงค่าเดิม (ถ้ามี)
   const dc = M.memberDateChange(prev, v.pickup_date);
   if (dc.error) return json(dc, 409);
-  const isNew = !prev || !prev.pickup_date; const dateChanged = Boolean(prev && prev.pickup_date && prev.pickup_date !== v.pickup_date);
+  const isNew = !prev; /* อีเมลรหัส: ตอนสมัครครั้งแรก (และเมื่อวันที่รับของถูกเปลี่ยน ถ้ามี) */ const dateChanged = Boolean(prev && prev.pickup_date && prev.pickup_date !== v.pickup_date);
   let code = (prev && prev.pickup_code) || '';
   if (!code) {   // รหัสใหม่: สุ่มเลขที่ยังไม่ถูกใช้ในช่วงรหัสของแคมเปญ (เช่น JCMB0001–JCMB2000)
     const used = new Set((await c.db.all('SELECT pickup_code FROM members WHERE pickup_code IS NOT NULL')).map((r) => r.pickup_code));
@@ -326,7 +327,7 @@ on('POST', '/api/members', async (c) => {
       c.db.stmt('UPDATE members SET mail_status = ?, mail_at = ? WHERE campaign_id = ? AND phone = ?', r.status, now(), camp.id, v.phone)]);
     mail = { status: r.status, to: m.email }; m = await c.db.get('SELECT first_name, last_name, phone, email, pickup_date, date_changes, first_pickup_date, pickup_code, mail_status, store_id, store_name, created_at, updated_at FROM members WHERE campaign_id = ? AND phone = ?', camp.id, v.phone);
   }
-  return json({ ok: true, member: { ...m, date_changes_left: M.dateChangesLeft(m) }, mail, campaign: campaignPublic(camp) }, 201);
+  return json({ ok: true, member: { ...m, date_changes_left: M.dateChangesLeft(m) }, pickup_message: M.MEMBER_PICKUP_MESSAGE, mail, campaign: campaignPublic(camp) }, 201);
 });
 on('GET', '/api/config', async (c) => json({ payment_ready: qrConfigured(c.env), payment_mode: paymentMode(c.env), slip_auto_verify: slipOkEnabled(c.env), login_required: loginRequired(c.env), google_client_id: (c.env.GOOGLE_CLIENT_ID || '').trim() }));
 

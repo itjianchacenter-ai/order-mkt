@@ -445,6 +445,12 @@ const dbx = {
       if (CF) { const gm = graphMail.filter((m) => m.to.join() === 'd@example.com'); check('code email via Graph has the code + date', gm.length === 2 && gm.every((m) => m.html.includes(code2)) && /5 January 2027/.test(gm[1].html), gm.map((m) => m.subject)); }
       r = await call('mkt', 'GET', `/api/admin/members?campaign=${memId}&q=${code2.toLowerCase()}`); check('back-office Members: code search + change info', r.json.total === 1 && r.json.rows[0].pickup_code === code2 && r.json.rows[0].date_changes === 1 && r.json.rows[0].mail_status === 'sent', r.json);
       check('codes are unique', code1 !== code2);
+      // ไม่ต้องเลือกวันที่รับของแล้ว: สมัครโดยไม่ส่ง pickup_date ได้ + ข้อความช่วงรับของ; อีเมลรหัสส่งครั้งเดียวตอนสมัคร
+      { const nd = { campaign: cm.campaign, first_name: 'No', last_name: 'Date', phone: '0991119999', email: 'nd@example.com', store_id: 'JF001' };
+        r = await call('guest', 'POST', '/api/members', nd); check('sign-up without a pick-up date', r.status === 201 && r.json.member.pickup_date === '' && /^JCMB\d{4}$/.test(r.json.member.pickup_code) && r.json.mail && r.json.mail.status === 'sent' && /25 ธันวาคม 2569 - 31 มกราคม 2570/.test(r.json.pickup_message), r.json);
+        r = await call('guest', 'POST', '/api/members', { ...nd, store_id: 'JC010' }); check('editing later sends no second email', r.status === 201 && r.json.mail === null && /Central world Groove/.test(r.json.member.store_name), r.json);
+        const { memberCodeEmail } = require('../lib/email'); const em = memberCodeEmail({ ...r.json.member }, { slug: 'x' }, 'https://order.jianchatea.com');
+        check('code email carries the pick-up window message, no date row', /25 ธันวาคม 2569 - 31 มกราคม 2570/.test(em.html) && !/วันที่รับของ \/ Date/.test(em.html) && em.html.includes(r.json.member.pickup_code)); }
       // หลังบ้านจัดการสมาชิก: แก้ไข / คืนสิทธิ์เปลี่ยนวัน / ส่งอีเมลซ้ำ / ลบ (IT-Admin, Admin; Finance ดูอย่างเดียว)
       { const rows = (await call('mkt', 'GET', `/api/admin/members?campaign=${memId}&export=1`)).json.rows; const d = rows.find((x) => x.phone === '0822222222'); const other = rows.find((x) => x.phone !== '0822222222');
         const edit = { first_name: 'D2', last_name: 'X', phone: '0822222222', email: 'd2@example.com', pickup_date: '2027-01-20', store_id: 'JF001', date_changes: 0, send_email: true };
