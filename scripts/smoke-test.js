@@ -12,10 +12,12 @@ const app = CF ? null : require('../server');
 const TEMPLATE_BANNERS = require('../data/menu.json').banner ? 1 : 0;
 
 let base; const jars = {}; let testDay = '2026-09-18';
+let memberNow = '2026-12-05 12:00:00'; process.env.MEMBER_NOW_OVERRIDE = memberNow;   // เวลาไทยที่ระบบลงทะเบียนสมาชิกเห็น (ช่วงเปิด 1 ธ.ค. 09:00 – 11 ธ.ค. 00:00)
+const setMemberNow = (t) => { memberNow = t; process.env.MEMBER_NOW_OVERRIDE = t; };
 const setDay = (d) => { testDay = d; process.env.ORDER_DAY_OVERRIDE = d; };   // วันนี้ (เวลาไทย) ที่ระบบเห็น: env (Node) / header x-test-day (worker, TEST_MODE)
 function cookieHeader(who) { return jars[who] ? { cookie: jars[who] } : {}; }
 async function call(who, method, p, body, extraHeaders = {}) {
-  const init = { method, headers: { ...cookieHeader(who), ...(CF ? { 'x-test-day': testDay } : {}), ...extraHeaders } };
+  const init = { method, headers: { ...cookieHeader(who), ...(CF ? { 'x-test-day': testDay, 'x-test-member-now': memberNow } : {}), ...extraHeaders } };
   if (body instanceof FormData) init.body = body; else if (body) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(body); }
   const r = await fetch(base + p, init);
   const set = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
@@ -445,6 +447,17 @@ const dbx = {
       if (CF) { const gm = graphMail.filter((m) => m.to.join() === 'd@example.com'); check('code email via Graph has the code + date', gm.length === 2 && gm.every((m) => m.html.includes(code2)) && /5 January 2027/.test(gm[1].html), gm.map((m) => m.subject)); }
       r = await call('mkt', 'GET', `/api/admin/members?campaign=${memId}&q=${code2.toLowerCase()}`); check('back-office Members: code search + change info', r.json.total === 1 && r.json.rows[0].pickup_code === code2 && r.json.rows[0].date_changes === 1 && r.json.rows[0].mail_status === 'sent', r.json);
       check('codes are unique', code1 !== code2);
+      // ช่วงเปิดลงทะเบียน: 1 ธ.ค. 2026 09:00 – 11 ธ.ค. 2026 00:00 (เวลาไทย) เฉพาะลิงก์ celebrate; บัญชีทดสอบลงได้ตลอด
+      { const w = { campaign: cm.campaign, first_name: 'W', last_name: 'In', phone: '0822222222', email: 'w@example.com', store_id: 'JF001' };
+        setMemberNow('2026-12-01 08:59:59'); r = await call('guest', 'GET', '/api/member-window?campaign=' + cm.campaign); check('window: before opening', r.json.status === 'before' && /09:00/.test(r.json.message), r.json);
+        r = await call('guest', 'POST', '/api/members', w); check('sign-up refused before opening', r.status === 403 && r.json.reg_status === 'before', r.json);
+        r = await call('guest', 'POST', '/api/members', { ...w, phone: '0991115555', email: 'mkt@example.com' }); check('test account can register before opening', r.status === 201, r.json);
+        r = await call('guest', 'GET', '/api/member-window?campaign=jianchaxsummer'); check('other campaigns have no window', r.json.status === 'open', r.json);
+        setMemberNow('2026-12-01 09:00:00'); r = await call('guest', 'GET', '/api/member-window?campaign=' + cm.campaign); check('window: open at 1 Dec 09:00', r.json.status === 'open', r.json);
+        setMemberNow('2026-12-10 23:59:59'); r = await call('guest', 'POST', '/api/members', w); check('sign-up allowed until 10 Dec 23:59:59', r.status === 201, r.json);
+        setMemberNow('2026-12-11 00:00:00'); r = await call('guest', 'GET', '/api/member-window?campaign=' + cm.campaign); check('window: closed at 11 Dec 00:00', r.json.status === 'closed', r.json);
+        r = await call('guest', 'POST', '/api/members', { ...w, store_id: 'JC010' }); check('sign-up / edits refused after closing', r.status === 403 && r.json.reg_status === 'closed', r.json);
+        setMemberNow('2026-12-05 12:00:00'); }
       // ไม่ต้องเลือกวันที่รับของแล้ว: สมัครโดยไม่ส่ง pickup_date ได้ + ข้อความช่วงรับของ; อีเมลรหัสส่งครั้งเดียวตอนสมัคร
       { const nd = { campaign: cm.campaign, first_name: 'No', last_name: 'Date', phone: '0991119999', email: 'nd@example.com', store_id: 'JF001' };
         r = await call('guest', 'POST', '/api/members', nd); check('sign-up without a pick-up date', r.status === 201 && r.json.member.pickup_date === '' && /^JCMB\d{4}$/.test(r.json.member.pickup_code) && r.json.mail && r.json.mail.status === 'sent' && /25 ธันวาคม 2569 - 31 มกราคม 2570/.test(r.json.pickup_message), r.json);
