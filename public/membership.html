@@ -10,6 +10,7 @@
   <section class="mb-form-col">
     <h1 class="mb-title"><img src="/img/logo-jiancha.png" alt="JIANCHA"><span>Membership</span></h1>
 
+    <div class="mb-window th" id="mb-window" role="status" hidden></div>
     <form id="mb-form" novalidate>
       <div class="mb-field">
         <span class="mb-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.6 4.5 7.1 4.5c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 3.5 0 5.4 3.5 4.3 6.7-1.7 4.7-9.2 9.3-9.2 9.3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Member Name</b> | <span class="th-b">ชื่อสมาชิก</span></span>
@@ -77,6 +78,7 @@
     note.hidden = !mail; if (mail) note.textContent = mail.status === 'failed' ? `ส่งอีเมลไปที่ ${mail.to} ไม่สำเร็จ กรุณาจดรหัสนี้ไว้ หรือติดต่อ Line OA @jiancha` : `ส่งรหัสรับของไปที่อีเมล ${mail.to} แล้ว / Your pick-up code has been sent to ${mail.to}`;
     form.hidden = true; $('#mb-done').hidden = false;
   }
+  let regClosed = false;
 
   $('#mb-again').addEventListener('click', () => { $('#mb-done').hidden = true; form.hidden = false; form.first_name.focus(); checkPhone(); });
 
@@ -85,6 +87,14 @@
       const stores = await api('/api/member-stores');   // ไม่โหลด /api/menu (สต๊อก/ออเดอร์) ที่หน้านี้ไม่ใช้
       fill('store_id', stores.map((s) => [s.id, s.name]));
     } catch (e) { err.textContent = 'โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรช / Could not load, please refresh'; }
+    // ช่วงเปิดลงทะเบียน (1 ธ.ค. 09:00 – 11 ธ.ค. 00:00): นอกช่วง = แสดงประกาศแทนฟอร์ม (?test=1 = ทีมงานเปิดฟอร์มเพื่อใช้บัญชีทดสอบ; เซิร์ฟเวอร์ยังตรวจเบอร์)
+    try {
+      const w = await api('/api/member-window?campaign=' + encodeURIComponent(slug));
+      if (w.status !== 'open' && !new URLSearchParams(location.search).has('test')) {
+        regClosed = true; form.hidden = true; $('#mb-again').hidden = true;
+        const box = $('#mb-window'); box.textContent = w.message; box.classList.toggle('closed', w.status === 'closed'); box.hidden = false;
+      }
+    } catch (e) { /* ตรวจไม่ได้ → เซิร์ฟเวอร์ตรวจตอนกด Confirm */ }
     try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) { for (const k of ['first_name', 'last_name', 'phone', 'email', 'store_id']) if (saved[k] && form[k]) form[k].value = saved[k]; showDone(saved); } } catch (e) { /* storage blocked */ }
   })();
 

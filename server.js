@@ -252,6 +252,9 @@ app.get('/api/stock', (req, res) => res.json(stockView(requestCampaign(req))));
 app.get('/api/stores', (req, res) => res.json(loadStores()));
 app.get('/api/member-stores', (req, res) => res.json(loadMemberStores()));
 app.get('/api/member-dates', (req, res) => res.json(M.memberPickupDates()));   // Pick-up Date ของหน้าสมัครสมาชิก   // Location ของหน้าสมัครสมาชิก
+// ช่วงเปิดลงทะเบียน (lib/menu.js memberRegWindow); MEMBER_NOW_OVERRIDE ใช้ตอนทดสอบ
+const memberNow = () => (process.env.MEMBER_NOW_OVERRIDE || '').trim() || W.bangkokNow();
+app.get('/api/member-window', (req, res) => { const c = req.query.campaign ? campaignBySlug(String(req.query.campaign)) : null; res.set('Cache-Control', 'no-store').json(M.memberRegWindow(c, memberNow())); });
 // รายชื่อ ELITE: เบอร์ใช้สมัครได้ไหม (ไม่มีรายชื่อ + แคมเปญไม่บังคับ = ได้ทุกเบอร์)
 function eliteOk(campaign, phone) {
   const n = db.prepare("SELECT COUNT(*) AS n FROM member_list WHERE tier <> 'TEST'").get().n;
@@ -277,6 +280,8 @@ app.post('/api/members', async (req, res) => {
   if (campaignDesign(campaign).home !== 'membership') return res.status(400).json({ error: 'แคมเปญนี้ไม่ได้เปิดรับสมัครสมาชิก / This campaign has no membership sign-up' });
   const v = M.readMemberBody(b, menuFor(campaign), loadMemberStores());
   if (v.error) return res.status(400).json({ error: v.error, field: v.field });
+  const win = M.memberRegWindow(campaign, memberNow());
+  if (win.status !== 'open' && !M.isTestMemberPhone(v.phone)) return res.status(403).json({ error: win.message, reg_status: win.status });
   if (!eliteOk(campaign, v.phone)) return res.status(403).json({ error: M.NOT_ELITE_MESSAGE, field: 'phone', not_elite: true });
   const ts = W.bangkokNow(); const store_name = `${v.store.brand} - ${v.store.name}`;
   const email = v.use_list_email ? ((db.prepare('SELECT email FROM member_list WHERE phone = ?').get(v.phone) || {}).email || '').toLowerCase() : v.email;

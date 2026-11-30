@@ -560,3 +560,5 @@ body.mb-body{background-color:#fcfaf6}
   .mb-art{visibility:hidden}
 }
 @media (max-width:900px){.mb-art img{max-width:300px}}
+.mb-window{max-width:568px;margin:0 0 28px;padding:18px 22px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--white);font-size:19px;font-weight:700;line-height:1.6}
+.mb-window.closed{border-color:#e0c9c9;background:#fff7f6;color:#b3261e}
