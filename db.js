@@ -259,6 +259,11 @@ function seedDefaults({ campaign } = {}) {
     }
     db.prepare("INSERT INTO meta(key, value) VALUES ('membership_cover_v1', '1')").run();
   }
+  // ลบรายการลงทะเบียนของบัญชีทดสอบ (demo) ครั้งเดียวก่อนรับข้อมูลจริง — รหัส JCMB กลับไปให้ลูกค้าใช้ได้; บัญชีทดสอบยังอยู่ในรายชื่อ ELITE
+  if (!db.prepare("SELECT 1 FROM meta WHERE key = 'demo_members_purge_v1'").get()) {
+    const del = db.prepare('DELETE FROM members WHERE phone = ?'); for (const t of require('./lib/menu').TEST_MEMBERS) del.run(t.phone);
+    db.prepare("INSERT INTO meta(key, value) VALUES ('demo_members_purge_v1', '1')").run();
+  }
   // บัญชีทดสอบ 3 เบอร์ → รายชื่อ ELITE (ทุกครั้งที่เริ่มระบบ; มีอยู่แล้ว = ไม่แตะ)
   { const keep = db.prepare("INSERT OR IGNORE INTO member_list(phone, name, tier, email, data_json) VALUES (?, ?, ?, ?, ?)"); for (const r of require('./lib/menu').testMemberRows()) keep.run(r.phone, r.name, r.tier, r.email, r.data_json); }
   // orders created before campaigns existed belong to the active campaign
