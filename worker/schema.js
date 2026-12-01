@@ -149,6 +149,11 @@ async function migrate(env) {
     }
     await db.run("INSERT OR IGNORE INTO meta(key, value) VALUES ('membership_cover_v1', '1')");
   }
+  // ลบรายการลงทะเบียนของบัญชีทดสอบ (demo) ครั้งเดียวก่อนรับข้อมูลจริง — รหัส JCMB กลับไปให้ลูกค้าใช้ได้; บัญชีทดสอบยังอยู่ในรายชื่อ ELITE
+  if (!(await db.get("SELECT 1 AS x FROM meta WHERE key = 'demo_members_purge_v1'"))) {
+    await db.batch(M.TEST_MEMBERS.map((t) => db.stmt('DELETE FROM members WHERE phone = ?', t.phone)));
+    await db.run("INSERT OR IGNORE INTO meta(key, value) VALUES ('demo_members_purge_v1', '1')");
+  }
   // บัญชีทดสอบ 3 เบอร์ → รายชื่อ ELITE (มีอยู่แล้ว = ไม่แตะ; อัปโหลดไฟล์ ELITE ใหม่ก็ยังคงอยู่)
   await db.batch(M.testMemberRows().map((r) => db.stmt('INSERT OR IGNORE INTO member_list(phone, name, tier, email, data_json, imported_at) VALUES (?, ?, ?, ?, ?, ?)', r.phone, r.name, r.tier, r.email, r.data_json, bangkokNow())));
 }
