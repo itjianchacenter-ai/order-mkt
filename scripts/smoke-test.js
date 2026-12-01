@@ -408,7 +408,7 @@ const dbx = {
       r = await call('it', 'POST', '/api/admin/campaigns', { name: 'JIANCHA MEMBERSHIP', slug: 'celebrateeverymomentwithjiancha', promo_prefix: 'JCMB', promo_from: 1, promo_to: 2000 }); const memId = r.json.id;
       // รายชื่อ ELITE: ลิงก์ celebrate รับเฉพาะเบอร์ในรายชื่อ (ยังไม่อัปโหลด = ไม่มีใครสมัครได้)
       const cm = { ...sm, campaign: 'celebrateeverymomentwithjiancha' };
-      r = await call('guest', 'POST', '/api/members/check', { campaign: cm.campaign, phone: '0899999999' }); check('celebrate: no ELITE list yet = not eligible', r.status === 200 && r.json.eligible === false && /ยังไม่เป็นสมาชิกระดับ elite/.test(r.json.message), r.json);
+      r = await call('guest', 'POST', '/api/members/check', { campaign: cm.campaign, phone: '0899999999' }); check('celebrate: no ELITE list yet = not eligible', r.status === 200 && r.json.eligible === false && /ระดับสมาชิกของคุณไม่ถูกต้อง/.test(r.json.message), r.json);
       r = await call('guest', 'POST', '/api/members', cm); check('celebrate: sign-up refused without ELITE list', r.status === 403 && r.json.not_elite === true && r.json.field === 'phone', r.json);
       const eliteRows = [{ phone: '(66) 812345678', name: 'สุดา ทดสอบ', tier: 'ELITE', email: 'suda@example.com', data: { 'ยอดสะสมระดับ': '12000', 'สาขาที่สมัคร': 'JF001' } }, { phone: '(66) 898765432', name: 'B', tier: 'ELITE' }, { phone: 'n/a', name: 'bad' }, { phone: '0812345678', name: 'dup' }];
       r = await call('fin', 'PUT', '/api/admin/member-list', { rows: eliteRows }); check('finance cannot upload ELITE list', r.status === 403);
@@ -418,7 +418,7 @@ const dbx = {
       r = await call('mkt', 'GET', '/api/admin/member-list?q=suda'); check('ELITE list search by email', r.json.total === 0 || r.json.rows.every((x) => /suda/.test(x.email)), r.json);
       r = await call('guest', 'GET', '/api/admin/member-list'); check('ELITE list needs back-office login', r.status === 401);
       r = await call('guest', 'POST', '/api/members/check', { campaign: cm.campaign, phone: '+66 89-876-5432' }); check('ELITE phone eligible (any format)', r.json.eligible === true, r.json);
-      r = await call('guest', 'POST', '/api/members/check', { campaign: cm.campaign, phone: '0899999999' }); check('non-ELITE phone gets the red message', r.json.eligible === false && r.json.message.includes('Line OA @jiancha'), r.json);
+      r = await call('guest', 'POST', '/api/members/check', { campaign: cm.campaign, phone: '0899999999' }); check('non-ELITE phone gets the red message', r.json.eligible === false && r.json.message.includes('LINE OA @jiancha'), r.json);
       r = await call('guest', 'POST', '/api/members', { ...cm, phone: '0899999999' }); check('non-ELITE sign-up refused', r.status === 403 && r.json.not_elite === true);
       r = await call('guest', 'POST', '/api/members', { ...cm, phone: '0898765432' }); check('ELITE member signs up with a random JCMB0001-JCMB2000 code + email', r.status === 201 && r.json.member.phone === '0898765432' && /^JCMB\d{4}$/.test(r.json.member.pickup_code) && Number(r.json.member.pickup_code.slice(4)) >= 1 && Number(r.json.member.pickup_code.slice(4)) <= 2000 && r.json.mail && r.json.mail.status === 'sent' && r.json.member.date_changes_left === 1, r.json);
       const code1 = r.json.member.pickup_code;

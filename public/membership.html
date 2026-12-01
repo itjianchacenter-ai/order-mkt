@@ -103,7 +103,7 @@
   const LINE_OA = 'https://page.line.me/jiancha';
   const showNotElite = (msg) => {
     if (!msg) { phoneErr.hidden = true; phoneErr.textContent = ''; return; }
-    phoneErr.innerHTML = esc(msg).replace('Line OA @jiancha', `<a href="${LINE_OA}" target="_blank" rel="noopener">Line OA @jiancha</a>`);
+    phoneErr.innerHTML = esc(msg).replace('LINE OA @jiancha', `<a href="${LINE_OA}" target="_blank" rel="noopener">LINE OA @jiancha</a>`);
     phoneErr.hidden = false; form.phone.classList.add('invalid');
   };
   const phoneDigits = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2); return d; };
