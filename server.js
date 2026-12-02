@@ -751,6 +751,14 @@ app.get('/api/admin/member-list', requireAdmin, (req, res) => {
     .map(({ data_json, ...r }) => ({ ...r, data: (() => { try { return JSON.parse(data_json || '{}'); } catch (e) { return {}; } })() }));
   res.json({ total, all: all.n, imported_at: all.at || '', page, pages: exp ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE)), rows });
 });
+// เพิ่มเบอร์เดียว (ไม่แทนที่รายชื่อ): { phone, name?, email? }
+app.post('/api/admin/member-list', requirePerm('member_list'), (req, res) => {
+  const v = M.readMemberListAdd(req.body);
+  if (v.error) return res.status(400).json({ error: v.error, field: v.field });
+  if (db.prepare('SELECT 1 FROM member_list WHERE phone = ?').get(v.phone)) return res.status(409).json({ error: `เบอร์ ${v.phone} อยู่ในรายชื่อแล้ว`, field: 'phone' });
+  db.prepare('INSERT INTO member_list(phone, name, tier, email, data_json, imported_at) VALUES (?, ?, ?, ?, ?, ?)').run(v.phone, v.name, v.tier, v.email, v.data_json, W.bangkokNow());
+  res.status(201).json({ ok: true, phone: v.phone });
+});
 app.put('/api/admin/member-list', requirePerm('member_list'), (req, res) => {
   const v = M.readMemberListRows((req.body || {}).rows);
   if (v.error) return res.status(400).json({ error: v.error });
