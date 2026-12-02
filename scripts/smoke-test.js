@@ -424,6 +424,13 @@ const dbx = {
       const code1 = r.json.member.pickup_code;
       r = await call('guest', 'POST', '/api/members', { ...sm, phone: '0811111111' }); check('other membership campaigns also check the list once uploaded', r.status === 403);
       r = await call('mkt', 'PUT', '/api/admin/member-list', { rows: [{ phone: '0811111111', name: 'C' }] }); r = await call('mkt', 'GET', '/api/admin/member-list'); check('re-upload replaces the whole list but keeps the 3 test accounts', r.json.all === 4 && r.json.rows.some((x) => x.phone === '0811111111') && ['0991119999', '0991110000', '0991115555'].every((p) => r.json.rows.some((x) => x.phone === p && x.tier === 'TEST')), r.json);
+      // ปุ่ม "เพิ่มเบอร์": เพิ่มเบอร์เดียวเข้ารายชื่อ ELITE โดยไม่แทนที่รายชื่อ
+      r = await call('fin', 'POST', '/api/admin/member-list', { phone: '0992946353' }); check('finance cannot add an ELITE phone', r.status === 403);
+      r = await call('mkt', 'POST', '/api/admin/member-list', { phone: '12' }); check('add ELITE phone: bad phone rejected', r.status === 400 && r.json.field === 'phone', r.json);
+      r = await call('mkt', 'POST', '/api/admin/member-list', { phone: '099-294-6353', name: ' New  Member ', email: 'New@Example.com' }); check('admin adds one ELITE phone', r.status === 201 && r.json.phone === '0992946353', r.json);
+      r = await call('mkt', 'POST', '/api/admin/member-list', { phone: '(66) 992946353' }); check('add ELITE phone: duplicate rejected', r.status === 409, r.json);
+      r = await call('mkt', 'GET', '/api/admin/member-list?q=0992946353'); check('added phone is in the list, others kept', r.json.all === 5 && r.json.total === 1 && r.json.rows[0].name === 'New Member' && r.json.rows[0].email === 'new@example.com' && r.json.rows[0].tier === 'ELITE', r.json);
+      r = await call('guest', 'POST', '/api/members/check', { campaign: cm.campaign, phone: '0992946353' }); check('added phone can register (email auto-fill)', r.json.eligible === true && r.json.email === 'new@example.com', r.json);
       r = await call('guest', 'POST', '/api/members/check', { campaign: cm.campaign, phone: '099-111-0000' }); check('test account eligible with its email for auto-fill', r.json.eligible === true && r.json.email === 'it.team@jianchatea.com', r.json);
       // อีเมล: เบอร์ในรายชื่อ ELITE ที่มีอีเมล → เติมให้แบบปิดบางส่วน; ไม่แก้ = ใช้อีเมลจากรายชื่อ, แก้ได้
       r = await call('mkt', 'PUT', '/api/admin/member-list', { rows: [{ phone: '0811111111', name: 'C', email: 'Lek.Lek@Hotmail.com' }, { phone: '0822222222', name: 'D' }] });

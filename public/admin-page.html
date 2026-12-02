@@ -181,11 +181,12 @@ if (!window.PREVIEW_MODE && /^#\/backend/.test(location.hash)) { const q = locat
           <span class="pill on" id="el-count">${ICONS.user} ELITE list</span>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-          ${P.member_list ? `<button type="button" class="pill" id="el-up">${ICONS.upload} Upload ELITE file (.xlsx / .csv)</button>` : ''}
+          ${P.member_list ? `<button type="button" class="pill" id="el-add">+ เพิ่มเบอร์</button><button type="button" class="pill" id="el-up">${ICONS.upload} Upload ELITE file (.xlsx / .csv)</button>` : ''}
           <button type="button" class="pill" id="el-csv">${ICONS.doc} Download CSV</button>
         </div>
       </div>
       <div class="th" id="el-note" style="margin:-6px 0 14px;color:var(--muted);font-size:13px"></div>
+      <div id="el-form"></div>
       <div class="err" id="el-err"></div>
       <input type="file" id="el-file" class="hidden" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
       <div class="tbl-wrap"><table class="jc-tbl" id="el-tbl">
@@ -227,6 +228,26 @@ if (!window.PREVIEW_MODE && /^#\/backend/.test(location.hash)) { const q = locat
       });
     }
     if (P.member_list) {
+      // เพิ่มเบอร์เดียวเข้ารายชื่อ ELITE (ไม่ต้องอัปโหลดไฟล์ใหม่)
+      $('#el-add').addEventListener('click', () => {
+        $('#el-form').innerHTML = `<form class="cform" id="ef">
+          <h3 style="margin:0 0 4px">เพิ่มเบอร์ที่ลงทะเบียนได้</h3>
+          <div class="grid2">
+            <label>เบอร์ / Tel<input name="phone" required inputmode="tel" placeholder="08x-xxx-xxxx" maxlength="20"></label>
+            <label>ชื่อ (ไม่บังคับ)<input name="name" maxlength="120"></label>
+            <label>อีเมล (ไม่บังคับ — ใช้เติมให้ลูกค้าอัตโนมัติ)<input name="email" type="email" maxlength="160"></label>
+          </div>
+          <p class="th" style="font-size:13px;margin:8px 0 0;color:var(--muted)">เบอร์ที่เพิ่มจะลงทะเบียนได้ทันที · ถ้าอัปโหลดไฟล์ ELITE ใหม่ภายหลัง เบอร์ที่เพิ่มด้วยปุ่มนี้จะหายไป (ให้ใส่เบอร์ไว้ในไฟล์ด้วย)</p>
+          <div class="actions"><button class="btn" type="submit">+ เพิ่ม</button><button class="btn ghost" type="button" id="ef-cancel">Cancel</button></div>
+          <div class="err" id="ef-err"></div></form>`;
+        $('#ef-cancel').addEventListener('click', () => { $('#el-form').innerHTML = ''; });
+        $('#ef').addEventListener('submit', async (e) => {
+          e.preventDefault(); const f = new FormData(e.target);
+          try { const r = await api('/api/admin/member-list', { method: 'POST', body: { phone: f.get('phone'), name: f.get('name'), email: f.get('email') } }); $('#el-form').innerHTML = ''; state.q = r.phone; $('#q').value = r.phone; state.page = 1; load(); }
+          catch (err) { $('#ef-err').textContent = err.message; }
+        });
+        $('#ef [name=phone]').focus();
+      });
       $('#el-up').addEventListener('click', () => $('#el-file').click());
       $('#el-file').addEventListener('change', async (e) => {
         const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('#el-err').textContent = '';

@@ -726,6 +726,15 @@ on('GET', '/api/admin/member-list', async (c) => {
     .map(({ data_json, ...r }) => ({ ...r, data: (() => { try { return JSON.parse(data_json || '{}'); } catch (e) { return {}; } })() }));
   return json({ total, all: all.n, imported_at: all.at || '', page, pages: exp ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE)), rows });
 });
+// เพิ่มเบอร์เดียว (ไม่แทนที่รายชื่อ): { phone, name?, email? }
+on('POST', '/api/admin/member-list', async (c) => {
+  await requirePerm(c, 'member_list');
+  const v = M.readMemberListAdd(await body(c));
+  if (v.error) return json({ error: v.error, field: v.field }, 400);
+  if (await c.db.get('SELECT 1 AS x FROM member_list WHERE phone = ?', v.phone)) return json({ error: `เบอร์ ${v.phone} อยู่ในรายชื่อแล้ว`, field: 'phone' }, 409);
+  await c.db.run('INSERT INTO member_list(phone, name, tier, email, data_json, imported_at) VALUES (?, ?, ?, ?, ?, ?)', v.phone, v.name, v.tier, v.email, v.data_json, now());
+  return json({ ok: true, phone: v.phone }, 201);
+});
 on('PUT', '/api/admin/member-list', async (c) => {
   await requirePerm(c, 'member_list');
   const v = M.readMemberListRows((await body(c)).rows);
