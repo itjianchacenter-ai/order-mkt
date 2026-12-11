@@ -87,7 +87,7 @@
       const stores = await api('/api/member-stores');   // ไม่โหลด /api/menu (สต๊อก/ออเดอร์) ที่หน้านี้ไม่ใช้
       fill('store_id', stores.map((s) => [s.id, s.name]));
     } catch (e) { err.textContent = 'โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรช / Could not load, please refresh'; }
-    // ช่วงเปิดลงทะเบียน (1 ธ.ค. 09:00 – 11 ธ.ค. 00:00): นอกช่วง = แสดงประกาศแทนฟอร์ม (?test=1 = ทีมงานเปิดฟอร์มเพื่อใช้บัญชีทดสอบ; เซิร์ฟเวอร์ยังตรวจเบอร์)
+    // ช่วงเปิดลงทะเบียน (1 ธ.ค. 09:00 – 16 ธ.ค. 00:00): นอกช่วง = แสดงประกาศแทนฟอร์ม (?test=1 = ทีมงานเปิดฟอร์มเพื่อใช้บัญชีทดสอบ; เซิร์ฟเวอร์ยังตรวจเบอร์)
     try {
       const w = await api('/api/member-window?campaign=' + encodeURIComponent(slug));
       if (w.status !== 'open' && !new URLSearchParams(location.search).has('test')) {
