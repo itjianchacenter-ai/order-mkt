@@ -282,7 +282,11 @@ if (!window.PREVIEW_MODE && /^#\/backend/.test(location.hash)) { const q = locat
           ${campSelect}
           <span class="pill" id="mem-count">${ICONS.customer} Members</span>
         </div>
-        <button type="button" class="pill" id="mem-csv">${ICONS.doc} Download CSV</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <span class="pill" id="mem-win">…</span>
+          ${P.member_manage ? '<button type="button" class="pill" id="mem-win-open">เปิดลงทะเบียนเพิ่ม…</button>' : ''}
+          <button type="button" class="pill" id="mem-csv">${ICONS.doc} Download CSV</button>
+        </div>
       </div>
       <div id="mem-form"></div>
       <div class="tbl-wrap"><table class="jc-tbl" id="mem-tbl">
@@ -350,6 +354,13 @@ if (!window.PREVIEW_MODE && /^#\/backend/.test(location.hash)) { const q = locat
       $('#mem-count').innerHTML = `${ICONS.customer} Members <b>${data.total}</b>${campaign ? ` <span class="th">· ${esc(campaign.name)}</span>` : ' <span class="th">· ทุกแคมเปญ</span>'}`;
       $('#pg').textContent = `${data.page} / ${data.pages}`; $('#prev').disabled = data.page <= 1; $('#next').disabled = data.page >= data.pages;
     }
+    // สถานะช่วงลงทะเบียน + เปิดเพิ่มชั่วคราว N นาที (IT-Admin / Admin)
+    const showWin = (w) => { const el = $('#mem-win'); if (!el) return; const t = (s) => (s || '').slice(11, 16); el.textContent = w.status === 'open' ? `ลงทะเบียน: เปิดอยู่ ถึง ${w.close_at.slice(8, 10)}/${w.close_at.slice(5, 7)} ${t(w.close_at)} น.${w.extra ? ' (เปิดเพิ่ม)' : ''}` : (w.status === 'before' ? 'ลงทะเบียน: ยังไม่เปิด' : 'ลงทะเบียน: ปิดแล้ว'); el.classList.toggle('on', w.status === 'open'); };
+    api('/api/admin/member-window').then(showWin).catch(() => {});
+    if (P.member_manage) $('#mem-win-open').addEventListener('click', async () => {
+      const v = prompt('เปิดให้ลงทะเบียนเพิ่มอีกกี่นาที นับจากตอนนี้? (ใส่ 0 = ปิดช่วงเพิ่มทันที)', '10'); if (v === null) return;
+      try { showWin(await api('/api/admin/member-window', { method: 'POST', body: { minutes: Number(v) } })); } catch (e) { alert(e.message); }
+    });
     $('#campaign-select').addEventListener('change', (e) => go({ view: 'members', campaign: e.target.value, q: state.q }));
     let t; $('#q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; load(); }, 250); });
     $('#prev').addEventListener('click', () => { state.page--; load(); });

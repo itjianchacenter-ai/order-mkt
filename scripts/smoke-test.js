@@ -464,6 +464,17 @@ const dbx = {
         setMemberNow('2026-12-15 23:59:59'); r = await call('guest', 'POST', '/api/members', w); check('sign-up allowed until 15 Dec 23:59:59', r.status === 201, r.json);
         setMemberNow('2026-12-16 00:00:00'); r = await call('guest', 'GET', '/api/member-window?campaign=' + cm.campaign); check('window: closed at 16 Dec 00:00', r.json.status === 'closed', r.json);
         r = await call('guest', 'POST', '/api/members', { ...w, store_id: 'JC010' }); check('sign-up / edits refused after closing', r.status === 403 && r.json.reg_status === 'closed', r.json);
+        // หลังบ้านเปิดลงทะเบียนเพิ่มชั่วคราว (เวลาจริง + N นาที เทียบกับเวลาที่ระบบเห็น)
+        const W2 = require('../lib/window'); setMemberNow(W2.bangkokNow());   // เวลาจริงตอนนี้ (หลัง 16 ธ.ค. 2026 00:00 = ปิดแล้ว) — ถ้ารันก่อนวันปิด ข้ามส่วนนี้
+        if (W2.bangkokNow() >= '2026-12-16 00:00:00') {
+          r = await call('fin', 'POST', '/api/admin/member-window', { minutes: 10 }); check('finance cannot reopen registration', r.status === 403);
+          r = await call('mkt', 'POST', '/api/admin/member-window', { minutes: 5000 }); check('reopen: bad minutes rejected', r.status === 400);
+          r = await call('mkt', 'POST', '/api/admin/member-window', { minutes: 10 }); check('admin reopens registration for 10 minutes', r.status === 200 && r.json.status === 'open' && r.json.extra === true && r.json.extra_until > W2.bangkokNow(), r.json);
+          r = await call('guest', 'GET', '/api/member-window?campaign=' + cm.campaign); check('public window open during the extra time', r.json.status === 'open', r.json);
+          r = await call('guest', 'POST', '/api/members', { ...w, store_id: 'JC010' }); check('sign-up accepted during the extra time', r.status === 201, r.json);
+          r = await call('mkt', 'POST', '/api/admin/member-window', { minutes: 0 }); check('admin closes the extra time', r.status === 200 && r.json.status === 'closed', r.json);
+          r = await call('guest', 'POST', '/api/members', { ...w, store_id: 'JF001' }); check('sign-up refused again after the extra time is closed', r.status === 403 && r.json.reg_status === 'closed', r.json);
+        }
         setMemberNow('2026-12-05 12:00:00'); }
       // ไม่ต้องเลือกวันที่รับของแล้ว: สมัครโดยไม่ส่ง pickup_date ได้ + ข้อความช่วงรับของ; อีเมลรหัสส่งครั้งเดียวตอนสมัคร
       { const nd = { campaign: cm.campaign, first_name: 'No', last_name: 'Date', phone: '0991119999', email: 'nd@example.com', store_id: 'JF001' };

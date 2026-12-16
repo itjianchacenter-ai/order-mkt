@@ -254,7 +254,19 @@ app.get('/api/member-stores', (req, res) => res.json(loadMemberStores()));
 app.get('/api/member-dates', (req, res) => res.json(M.memberPickupDates()));   // Pick-up Date ของหน้าสมัครสมาชิก   // Location ของหน้าสมัครสมาชิก
 // ช่วงเปิดลงทะเบียน (lib/menu.js memberRegWindow); MEMBER_NOW_OVERRIDE ใช้ตอนทดสอบ
 const memberNow = () => (process.env.MEMBER_NOW_OVERRIDE || '').trim() || W.bangkokNow();
-app.get('/api/member-window', (req, res) => { const c = req.query.campaign ? campaignBySlug(String(req.query.campaign)) : null; res.set('Cache-Control', 'no-store').json(M.memberRegWindow(c, memberNow())); });
+// เปิดลงทะเบียนเพิ่มชั่วคราวจากหลังบ้าน: meta member_reg_extra_until = เวลาไทยที่จะปิด
+const regExtraUntil = () => (db.prepare("SELECT value FROM meta WHERE key = 'member_reg_extra_until'").get() || {}).value || '';
+const memberWindowOf = (camp) => M.memberRegWindow(camp, memberNow(), regExtraUntil());
+app.get('/api/admin/member-window', requireAdmin, (req, res) => { const c = campaignBySlug(M.MEMBERSHIP_HOME_SLUGS[0]); res.json({ ...memberWindowOf(c), now: memberNow(), extra_until: regExtraUntil() }); });
+// { minutes: 1..1440 } = เปิดเพิ่มอีก N นาทีนับจากตอนนี้; { minutes: 0 } = ปิดช่วงเพิ่มทันที
+app.post('/api/admin/member-window', requirePerm('member_manage'), (req, res) => {
+  const m = Number((req.body || {}).minutes);
+  if (!Number.isInteger(m) || m < 0 || m > 1440) return res.status(400).json({ error: 'จำนวนนาทีต้องเป็น 0–1440' });
+  const until = m ? W.bangkokNow(new Date(Date.now() + m * 60000)) : '';
+  db.prepare("INSERT INTO meta(key, value) VALUES ('member_reg_extra_until', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(until);
+  const c = campaignBySlug(M.MEMBERSHIP_HOME_SLUGS[0]); res.json({ ok: true, ...memberWindowOf(c), now: memberNow(), extra_until: until });
+});
+app.get('/api/member-window', (req, res) => { const c = req.query.campaign ? campaignBySlug(String(req.query.campaign)) : null; res.set('Cache-Control', 'no-store').json(memberWindowOf(c)); });
 // รายชื่อ ELITE: เบอร์ใช้สมัครได้ไหม (ไม่มีรายชื่อ + แคมเปญไม่บังคับ = ได้ทุกเบอร์)
 function eliteOk(campaign, phone) {
   const n = db.prepare("SELECT COUNT(*) AS n FROM member_list WHERE tier <> 'TEST'").get().n;
@@ -280,7 +292,7 @@ app.post('/api/members', async (req, res) => {
   if (campaignDesign(campaign).home !== 'membership') return res.status(400).json({ error: 'แคมเปญนี้ไม่ได้เปิดรับสมัครสมาชิก / This campaign has no membership sign-up' });
   const v = M.readMemberBody(b, menuFor(campaign), loadMemberStores());
   if (v.error) return res.status(400).json({ error: v.error, field: v.field });
-  const win = M.memberRegWindow(campaign, memberNow());
+  const win = memberWindowOf(campaign);
   if (win.status !== 'open' && !M.isTestMemberPhone(v.phone)) return res.status(403).json({ error: win.message, reg_status: win.status });
   if (!eliteOk(campaign, v.phone)) return res.status(403).json({ error: M.NOT_ELITE_MESSAGE, field: 'phone', not_elite: true });
   const ts = W.bangkokNow(); const store_name = `${v.store.brand} - ${v.store.name}`;
