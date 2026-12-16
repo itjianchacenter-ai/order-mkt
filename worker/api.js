@@ -269,7 +269,20 @@ on('GET', '/api/member-stores', async () => json(MEMBER_STORES));
 on('GET', '/api/member-dates', async () => json(M.memberPickupDates()));   // Pick-up Date ของหน้าสมัครสมาชิก   // Location ของหน้าสมัครสมาชิก
 // ช่วงเปิดลงทะเบียน (lib/menu.js memberRegWindow); x-test-member-now / MEMBER_NOW_OVERRIDE ใช้เฉพาะ TEST_MODE
 const memberNow = (c) => (c.env.TEST_MODE ? String(c.req.headers.get('x-test-member-now') || c.env.MEMBER_NOW_OVERRIDE || '').trim() : '') || now();
-on('GET', '/api/member-window', async (c) => { const s = c.url.searchParams.get('campaign'); return json(M.memberRegWindow(s ? await campaignBySlug(c.db, s) : null, memberNow(c))); });
+// เปิดลงทะเบียนเพิ่มชั่วคราวจากหลังบ้าน: meta member_reg_extra_until = เวลาไทยที่จะปิด
+const regExtraUntil = async (c) => ((await c.db.get("SELECT value FROM meta WHERE key = 'member_reg_extra_until'")) || {}).value || '';
+const memberWindowOf = async (c, camp) => M.memberRegWindow(camp, memberNow(c), await regExtraUntil(c));
+on('GET', '/api/member-window', async (c) => { const s = c.url.searchParams.get('campaign'); return json(await memberWindowOf(c, s ? await campaignBySlug(c.db, s) : null)); });
+on('GET', '/api/admin/member-window', async (c) => { await requirePerm(c, 'orders_view'); const camp = await campaignBySlug(c.db, M.MEMBERSHIP_HOME_SLUGS[0]); return json({ ...(await memberWindowOf(c, camp)), now: memberNow(c), extra_until: await regExtraUntil(c) }); });
+// { minutes: 1..1440 } = เปิดเพิ่มอีก N นาทีนับจากตอนนี้; { minutes: 0 } = ปิดช่วงเพิ่มทันที
+on('POST', '/api/admin/member-window', async (c) => {
+  await requirePerm(c, 'member_manage');
+  const m = Number((await body(c)).minutes);
+  if (!Number.isInteger(m) || m < 0 || m > 1440) fail(400, 'จำนวนนาทีต้องเป็น 0–1440');
+  const until = m ? W.bangkokNow(new Date(Date.now() + m * 60000)) : '';
+  await c.db.run("INSERT INTO meta(key, value) VALUES ('member_reg_extra_until', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", until);
+  const camp = await campaignBySlug(c.db, M.MEMBERSHIP_HOME_SLUGS[0]); return json({ ok: true, ...(await memberWindowOf(c, camp)), now: memberNow(c), extra_until: until });
+});
 // รายชื่อ ELITE: เบอร์ใช้สมัครได้ไหม (ไม่มีรายชื่อ + แคมเปญไม่บังคับ = ได้ทุกเบอร์)
 async function eliteOk(c, camp, phone) {
   const n = (await c.db.get("SELECT COUNT(*) AS n FROM member_list WHERE tier <> 'TEST'")).n;
@@ -299,7 +312,7 @@ on('POST', '/api/members', async (c) => {
   if (campaignDesign(camp).home !== 'membership') fail(400, 'แคมเปญนี้ไม่ได้เปิดรับสมัครสมาชิก / This campaign has no membership sign-up');
   const v = M.readMemberBody(b, menuFor(camp), MEMBER_STORES);
   if (v.error) return json({ error: v.error, field: v.field }, 400);
-  const win = M.memberRegWindow(camp, memberNow(c));
+  const win = await memberWindowOf(c, camp);
   if (win.status !== 'open' && !M.isTestMemberPhone(v.phone)) return json({ error: win.message, reg_status: win.status }, 403);
   if (!(await eliteOk(c, camp, v.phone))) return json({ error: M.NOT_ELITE_MESSAGE, field: 'phone', not_elite: true }, 403);
   const ts = now(); const store_name = `${v.store.brand} - ${v.store.name}`;
